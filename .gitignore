@@ -1,0 +1,13 @@
+# Built bundles
+*.shell-extension.zip
+/build/
+
+# Sound assets pulled in by `make sounds`; see CLAUDE.md before committing any
+/extension/sounds/
+
+# Compiled schemas: made at install time, never committed
+gschemas.compiled
+*.gschema.compiled
+
+*~
+.#*

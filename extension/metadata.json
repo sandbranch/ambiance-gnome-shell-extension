@@ -1,0 +1,16 @@
+{
+  "uuid": "ambiance@sandbranch.github.io",
+  "name": "Ambiance",
+  "description": "Layer ambient sounds from the GNOME panel.\n\nRain, wind, waves, a fireplace, brown, pink and white noise: turn up as many as you like, each with its own volume, and leave the mix running while you work. It keeps playing while the screen is locked.",
+  "shell-version": [
+    "48",
+    "49",
+    "50"
+  ],
+  "session-modes": [
+    "user",
+    "unlock-dialog"
+  ],
+  "url": "https://github.com/sandbranch/ambiance-gnome-shell-extension",
+  "version-name": "0.1.0"
+}
