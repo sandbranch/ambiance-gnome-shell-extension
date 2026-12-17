@@ -20,6 +20,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
 import GLib from 'gi://GLib';
 import Gst from 'gi://Gst';
 
@@ -55,71 +56,33 @@ export function linearToCubic(value) {
     return value ** (1 / 3);
 }
 
-/* Shared tail of every branch: whatever produces audio is linked into
- * audioconvert -> audioresample -> capsfilter -> volume, and the volume
- * element's src pad is ghosted as the bin's own. Returns the elements the
- * caller still needs to reach. */
-function buildBranch(bin) {
-    const convert = Gst.ElementFactory.make('audioconvert', null);
-    const resample = Gst.ElementFactory.make('audioresample', null);
-    const caps = Gst.ElementFactory.make('capsfilter', null);
-    const volume = Gst.ElementFactory.make('volume', null);
-
-    if (!convert || !resample || !caps || !volume)
+/* GJS refuses to run JavaScript on a GStreamer streaming thread, so nothing
+ * here may use pad-added handlers or pad probes, which is how Blanket does
+ * it. gst_parse links the decoder's pads in C instead, and a branch learns
+ * that its loop ended from a bus message, which arrives on the main loop.
+ *
+ * Unlinked pads are not ghosted automatically: that would also ghost
+ * audioconvert's sink, which is unlinked until the decoder has a pad, and the
+ * delayed link would then find nothing to link to. */
+function makeBranch(source) {
+    let bin;
+    try {
+        bin = Gst.parse_bin_from_description(
+            `${source} ! audioconvert ! audioresample ! ` +
+            `capsfilter caps=${MIX_CAPS} ! volume name=volume`, false);
+    } catch (e) {
+        console.error(`Ambiance: could not build a branch: ${e.message}`);
         return null;
+    }
 
-    caps.set_property('caps', Gst.Caps.from_string(MIX_CAPS));
-
-    for (const element of [convert, resample, caps, volume])
-        bin.add(element);
-
-    convert.link(resample);
-    resample.link(caps);
-    caps.link(volume);
-
-    const volPad = volume.get_static_pad('src');
-    if (!volPad)
-        return null;
-    bin.add_pad(Gst.GhostPad.new('src', volPad));
-
-    return {convert, volume};
+    const volume = bin.get_by_name('volume');
+    bin.add_pad(Gst.GhostPad.new('src', volume.get_static_pad('src')));
+    return {bin, volume};
 }
 
-/* A file played on an endless loop.
- *
- * The branch has no sink of its own, so the pipeline never posts SEGMENT_DONE
- * for it and the usual bus-message approach does not work. The event is caught
- * as it leaves the branch instead, on a pad probe. */
-export class LoopBin {
-    constructor(uri) {
-        this.bin = new Gst.Bin();
-        this.ok = false;
-
-        this._uri = uri;
-        this._looping = false;
-        this._retryId = 0;
-        this._idleIds = new Set();
-
-        const decoder = Gst.ElementFactory.make('uridecodebin', null);
-        if (!decoder) {
-            console.error(`Ambiance: could not create uridecodebin for ${uri}`);
-            return;
-        }
-        decoder.set_property('uri', uri);
-        this.bin.add(decoder);
-
-        const parts = buildBranch(this.bin);
-        if (!parts) {
-            console.error(`Ambiance: could not build the branch for ${uri}`);
-            return;
-        }
-
-        this._convert = parts.convert;
-        this._volume = parts.volume;
-
-        /* uridecodebin only grows its src pad once it knows what it decoded. */
-        decoder.connect('pad-added', (_decoder, pad) => this._onPadAdded(pad));
-        this.ok = true;
+class Branch {
+    get ok() {
+        return this.bin !== null;
     }
 
     get volume() {
@@ -130,60 +93,53 @@ export class LoopBin {
         this._volume.set_property('volume', value);
     }
 
-    _onPadAdded(pad) {
-        const sinkPad = this._convert.get_static_pad('sink');
-        if (sinkPad && !sinkPad.is_linked())
-            pad.link(sinkPad);
+    start() {
+    }
 
-        const srcPad = this.bin.get_static_pad('src');
-        if (!srcPad)
+    segmentDone() {
+    }
+
+    destroy() {
+    }
+}
+
+/* A file played on an endless loop, by segment seeks: at the end of each
+ * segment the decoder pauses instead of sending EOS, and a non-flushing seek
+ * back to the start carries on without a gap in the mix. */
+export class LoopBin extends Branch {
+    constructor(uri) {
+        super();
+        this._uri = uri;
+        this._retryId = 0;
+
+        const parts = makeBranch('uridecodebin name=decoder');
+        this.bin = parts?.bin ?? null;
+        if (!parts)
             return;
 
-        /* Seeking before the caps are negotiated fails, so wait for data. */
-        srcPad.add_probe(Gst.PadProbeType.BUFFER, () => {
-            this._defer(() => this._startLoop(0));
-            return Gst.PadProbeReturn.REMOVE;
-        });
-        srcPad.add_probe(Gst.PadProbeType.EVENT_DOWNSTREAM,
-            (_pad, info) => this._onBranchEvent(info));
+        this._volume = parts.volume;
+        this.bin.get_by_name('decoder').set_property('uri', uri);
+
+        /* A bin keeps its children's SEGMENT_DONE to itself until every one of
+         * them has finished, and the pipeline does the same across branches,
+         * so with two loops of different lengths neither would ever be told.
+         * Forwarded, each branch hears about its own. */
+        this.bin.set_property('message-forward', true);
     }
 
-    _onBranchEvent(info) {
-        const event = info.get_event();
-        if (!event)
-            return Gst.PadProbeReturn.OK;
-
-        if (event.type === Gst.EventType.SEGMENT_DONE) {
-            this._defer(() => this._restartLoop(0));
-            return Gst.PadProbeReturn.DROP;
-        }
-
-        /* Letting EOS through would end the whole shared pipeline. */
-        if (event.type === Gst.EventType.EOS)
-            return Gst.PadProbeReturn.DROP;
-
-        return Gst.PadProbeReturn.OK;
+    /* Called once the branch is in the pipeline. */
+    start() {
+        this._seekUntilDone(true, 0);
     }
 
-    _startLoop(attempt) {
-        if (this._looping)
+    segmentDone() {
+        this._seekUntilDone(false, 0);
+    }
+
+    _seekUntilDone(flush, attempt) {
+        if (this._seek(flush))
             return;
 
-        if (this._seek(true))
-            this._looping = true;
-        else
-            this._retry(a => this._startLoop(a), attempt);
-    }
-
-    _restartLoop(attempt) {
-        if (!this._seek(false))
-            this._retry(a => this._restartLoop(a), attempt);
-    }
-
-    /* Try again later when the duration is not known yet. Retrying from the
-     * idle callback itself would only spin the main loop, and a sound whose
-     * duration never resolves would spin it forever. */
-    _retry(callback, attempt) {
         if (attempt >= LOOP_RETRIES) {
             console.error(
                 `Ambiance: could not loop ${this._uri}, its duration is unknown`);
@@ -193,7 +149,7 @@ export class LoopBin {
         this._retryId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, LOOP_RETRY_INTERVAL, () => {
                 this._retryId = 0;
-                callback(attempt + 1);
+                this._seekUntilDone(flush, attempt + 1);
                 return GLib.SOURCE_REMOVE;
             });
     }
@@ -213,63 +169,20 @@ export class LoopBin {
             Gst.SeekType.SET, 0, Gst.SeekType.SET, duration);
     }
 
-    /* States cannot be changed from a streaming thread, so the pad probes hand
-     * back here. Every source is tracked: the shell tears an extension down
-     * without warning and a stray timeout would outlive it. */
-    _defer(fn) {
-        const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._idleIds.delete(id);
-            fn();
-            return GLib.SOURCE_REMOVE;
-        });
-        this._idleIds.add(id);
-    }
-
     destroy() {
         if (this._retryId) {
             GLib.Source.remove(this._retryId);
             this._retryId = 0;
         }
-        for (const id of this._idleIds)
-            GLib.Source.remove(id);
-        this._idleIds.clear();
     }
 }
 
 /* Noise synthesised as it plays: no file, no decoder, no looping to get right. */
-export class NoiseBin {
+export class NoiseBin extends Branch {
     constructor(wave) {
-        this.bin = new Gst.Bin();
-        this.ok = false;
-
-        const noise = Gst.ElementFactory.make('audiotestsrc', null);
-        if (!noise) {
-            console.error('Ambiance: could not create audiotestsrc');
-            return;
-        }
-        noise.set_property('freq', 100);
-        noise.set_property('wave', wave);
-        this.bin.add(noise);
-
-        const parts = buildBranch(this.bin);
-        if (!parts) {
-            console.error('Ambiance: could not build the noise branch');
-            return;
-        }
-
-        noise.link(parts.convert);
-        this._volume = parts.volume;
-        this.ok = true;
-    }
-
-    get volume() {
-        return this._volume.get_property('volume');
-    }
-
-    set volume(value) {
-        this._volume.set_property('volume', value);
-    }
-
-    destroy() {
+        super();
+        const parts = makeBranch(`audiotestsrc freq=100 wave=${wave}`);
+        this.bin = parts?.bin ?? null;
+        this._volume = parts?.volume;
     }
 }
