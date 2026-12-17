@@ -1,0 +1,59 @@
+#!/bin/sh
+# Fetch Blanket's recordings and re-encode them small enough to ship.
+#
+#   tools/fetch-sounds                 all of them, into extension/sounds/
+#   BITRATE=64k LOOP=90 tools/fetch-sounds
+#
+# Blanket ships about 16 MB of Vorbis at 160 to 192 kbps; extensions.gnome.org
+# takes nothing over 5 MB. Opus at 48 kbps and the four long recordings cut to
+# a minute bring them to roughly 3 MB. Opus decodes with gstreamer1.0-plugins-
+# base, the same package Vorbis needs, so this adds no dependency.
+#
+# The originals are kept in build/blanket-sounds/ for comparison. Authors,
+# sources and licences are in docs/credits.md; keep it in step with SOUNDS.
+
+set -eu
+
+# Blanket's sounds last changed on 2026-03-06.
+BLANKET=89a0c289efc2fb3a6c0f302166011fb90798211e
+BITRATE=${BITRATE:-48k}
+LOOP=${LOOP:-60}
+# Seconds of the cut-off tail faded into the head, so a shortened loop wraps
+# without a click.
+FADE=2
+
+SOUNDS='birds boat city coffee-shop fireplace rain storm stream summer-night
+train waves wind'
+
+cd "$(dirname "$0")/.."
+cache=build/blanket-sounds
+out=extension/sounds
+mkdir -p "$cache" "$out"
+
+for name in $SOUNDS; do
+    original=$cache/$name.ogg
+    if [ ! -s "$original" ]; then
+        curl -fsSL -o "$original" \
+            "https://raw.githubusercontent.com/rafaelmardojai/blanket/$BLANKET/data/resources/sounds/$name.ogg"
+    fi
+
+    length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$original")
+
+    # Played on a loop, the end runs into the start. A shortened recording
+    # starts FADE seconds in, and its last FADE seconds are the recording's
+    # continuation fading out over its own beginning fading in, so the wrap
+    # lands exactly where the audio already is.
+    if [ "$(echo "$length > $LOOP + $FADE" | bc)" = 1 ]; then
+        filter="[0:a]asplit[a][b];
+            [a]atrim=start=$FADE:end=$((LOOP + FADE)),asetpts=PTS-STARTPTS[body];
+            [b]atrim=start=0:end=$FADE,asetpts=PTS-STARTPTS[head];
+            [body][head]acrossfade=d=$FADE:c1=qsin:c2=qsin"
+    else
+        filter=anull
+    fi
+
+    ffmpeg -v error -y -i "$original" -filter_complex "$filter" \
+        -c:a libopus -b:a "$BITRATE" -application audio "$out/$name.opus"
+done
+
+du -ch "$out"/*.opus | tail -1

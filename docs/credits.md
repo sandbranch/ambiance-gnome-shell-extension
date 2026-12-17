@@ -15,6 +15,30 @@ is used.
 
 ## Sounds
 
-None shipped yet. Any recorded sound taken from Blanket keeps the author,
-source link and licence from Blanket's `SOUNDS_LICENSING.md`, copied here row
-by row as it is added.
+Taken from Blanket at commit `89a0c289efc2fb3a6c0f302166011fb90798211e`
+(`data/resources/sounds/`), where Porrumentzio edited several of them into
+loops. Each licence below was checked on the source page on 2026-12-17.
+
+Changes made by Ambiance, by `tools/fetch-sounds`: every sound is re-encoded
+from Vorbis to Opus at 48 kbps. Birds, rain, stream and waves are also cut to
+60 seconds, with their next 2 seconds crossfaded over their opening so the
+loop is seamless.
+
+| Sound | Author | Edited for Blanket by | Licence | Source |
+| --- | --- | --- | --- | --- |
+| Birds | kvgarlic | Porrumentzio | CC0 1.0 | https://freesound.org/people/kvgarlic/sounds/156826/ |
+| Boat | Falcet | Porrumentzio | CC0 1.0 | https://freesound.org/people/Falcet/sounds/439365/ |
+| City | gezortenplotz | Porrumentzio | CC BY 3.0 | https://freesound.org/people/gezortenplotz/sounds/44796/ |
+| Coffee shop | stephan | | Public domain | https://soundbible.com/1664-Restaurant-Ambiance.html |
+| Fireplace | ezwa | | Public domain | https://soundbible.com/1543-Fireplace.html |
+| Rain | alex36917 | Porrumentzio | CC BY 4.0 | https://freesound.org/people/alex36917/sounds/524605/ |
+| Storm | Digifish music | Porrumentzio | CC BY 4.0 | https://freesound.org/people/digifishmusic/sounds/41739/ |
+| Stream | gluckose | | CC0 1.0 | https://freesound.org/people/gluckose/sounds/333987/ |
+| Summer night | Lisa Redfern | | Public domain | https://soundbible.com/2083-Crickets-Chirping-At-Night.html |
+| Train | SDLx | | CC BY 3.0 | https://freesound.org/people/SDLx/sounds/259988/ |
+| Waves | Luftrum | Porrumentzio | CC BY 4.0 | https://freesound.org/people/Luftrum/sounds/48412/ |
+| Wind | felix.blume | Porrumentzio | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/217506/ |
+
+Licence texts: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/,
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/,
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/.

@@ -2,7 +2,7 @@
 *.shell-extension.zip
 /build/
 
-# Sound assets pulled in by `make sounds`; see CLAUDE.md before committing any
+# Made by tools/fetch-sounds; see docs/credits.md
 /extension/sounds/
 
 # Compiled schemas: made at install time, never committed

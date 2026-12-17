@@ -1,14 +1,18 @@
 #!/usr/bin/env -S gjs -m
 /* Run the engine from a terminal, no shell restart.
  *
- *   tools/try-engine.js              play a scripted session aloud
- *   tools/try-engine.js --meter      print the mix's loudness four times a
- *                                    second instead of playing it
- *   tools/try-engine.js --loop URI   the file to loop in the fourth step
+ *   tools/try-engine.js                a scripted session, aloud
+ *   tools/try-engine.js --loop FILE    with FILE as the looped sound in it
+ *   tools/try-engine.js --hold         keep the last mix playing until Ctrl+C
+ *   tools/try-engine.js --play FILE    loop FILE alone at full volume until
+ *                                      Ctrl+C, printing each time it wraps
+ *   tools/try-engine.js --meter ...    print the mix's loudness four times a
+ *                                      second instead of playing it
  *
- * Every step and every reading carries the time since start.
+ * FILE is a path or a URI. Every line carries the time since start.
  */
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GLibUnix from 'gi://GLibUnix';
 import Gst from 'gi://Gst';
@@ -22,10 +26,12 @@ Gst.init(null);
 const args = [...ARGV];
 const option = name => {
     const i = args.indexOf(name);
-    return i >= 0 ? args[i + 1] : null;
+    return i >= 0 ? Gio.File.new_for_commandline_arg(args[i + 1]).get_uri() : null;
 };
 const meter = args.includes('--meter');
+const hold = args.includes('--hold');
 const loopUri = option('--loop');
+const playUri = option('--play');
 
 /* fakesink has to keep to the clock, or the mix would run as fast as the CPU
  * allows and the steps below, timed in real seconds, would land anywhere. */
@@ -43,20 +49,27 @@ function log(text) {
     print(`${t.toFixed(2).padStart(6)}  ${text}`);
 }
 
-if (meter) {
-    player.pipeline.get_bus().connect('message::element', (_bus, message) => {
-        const structure = message.get_structure();
-        if (structure.get_name() !== 'level')
-            return;
+function stop() {
+    player.destroy();
+    loop.quit();
+}
 
+player.pipeline.get_bus().connect('message::element', (_bus, message) => {
+    const structure = message.get_structure();
+
+    if (structure.get_name() === 'GstBinForwarded') {
+        const forwarded = structure.get_value('message');
+        if (forwarded.type === Gst.MessageType.SEGMENT_DONE)
+            log('  wrapped to the start');
+    } else if (structure.get_name() === 'level') {
         /* The rms field is a GValueArray, which GJS hands over opaque. */
         const rms = structure.to_string().match(/rms=\(GValueArray\)< ([-\d.e]+)/);
         const db = Number(rms?.[1] ?? -Infinity);
         log(`${db.toFixed(1).padStart(7)} dB  ${'#'.repeat(Math.max(0, Math.round((db + 60) / 2)))}`);
-    });
-}
+    }
+});
 
-const steps = [
+const session = [
     [0, 'brown noise at 0.5', () => {
         player.add('brown', {wave: Wave.BROWN_NOISE});
         player.get('brown').volume = 0.5;
@@ -89,13 +102,21 @@ const steps = [
         for (const sound of player.sounds)
             log(`  ${sound.id}: ${sound.branch ? 'attached' : 'released'}${sound.failed ? ', failed' : ''}`);
     }],
-    [12, 'done', () => {
-        player.destroy();
-        loop.quit();
+    [12, hold ? 'holding, Ctrl+C to stop' : 'done', () => {
+        if (!hold)
+            stop();
     }],
 ];
 
-for (const [at, text, run] of steps) {
+const listen = [
+    [0, `${playUri}, Ctrl+C to stop`, () => {
+        player.add('file', {uri: playUri});
+        player.get('file').playing = true;
+        player.play();
+    }],
+];
+
+for (const [at, text, run] of playUri ? listen : session) {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, at * 1000, () => {
         log(text);
         run();
@@ -104,8 +125,7 @@ for (const [at, text, run] of steps) {
 }
 
 GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, 2 /* SIGINT */, () => {
-    player.destroy();
-    loop.quit();
+    stop();
     return GLib.SOURCE_REMOVE;
 });
 

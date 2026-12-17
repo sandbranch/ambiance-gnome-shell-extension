@@ -30,10 +30,11 @@ const LOOP_RETRIES = 25;
 
 /* Every branch reaches the mixer in this format. audiomixer does not convert
  * between formats, so a file recorded at another rate has to be resampled on
- * its way in; mixing at the rate the sounds already use keeps the resamplers
+ * its way in. The shipped sounds are Opus, which always decodes at 48 kHz,
+ * and so does the usual PipeWire graph: mixing there keeps the resamplers
  * idle in the common case. */
 const MIX_CAPS =
-    'audio/x-raw,format=F32LE,rate=44100,channels=2,layout=interleaved';
+    'audio/x-raw,format=F32LE,rate=48000,channels=2,layout=interleaved';
 
 /* audiotestsrc's wave enum, by value: GJS will not accept the nick strings
  * that Python's gi converts for you. From `gst-inspect-1.0 audiotestsrc`,
