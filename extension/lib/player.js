@@ -184,11 +184,11 @@ export class Player {
 
     /* Master volume is cubic, the way a volume slider is expected to feel. */
     get volume() {
-        return linearToCubic(this._master.get_property('volume'));
+        return linearToCubic(this._master.volume);
     }
 
     set volume(value) {
-        this._master.set_property('volume', cubicToLinear(value));
+        this._master.volume = cubicToLinear(value);
     }
 
     /* `source` is {wave} for synthesised noise or {uri} for a looped file. */

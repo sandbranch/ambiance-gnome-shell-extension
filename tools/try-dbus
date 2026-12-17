@@ -1,0 +1,44 @@
+#!/bin/bash
+# Drive the engine over D-Bus the way the extension will, silently: master
+# volume goes to 0 before anything plays, so the stream runs but is not heard.
+# Ends by closing the engine's stdin, which must make it exit.
+
+set -u
+cd "$(dirname "$0")/.."
+fifo=$(mktemp -u)
+mkfifo "$fifo"
+trap 'rm -f "$fifo"' EXIT
+
+dest=(--session --dest io.github.sandbranch.Ambiance
+      --object-path /io/github/sandbranch/Ambiance)
+iface=io.github.sandbranch.Ambiance1
+call() { gdbus call "${dest[@]}" --method "$@" >/dev/null; }
+prop() { gdbus call "${dest[@]}" --method org.freedesktop.DBus.Properties."$@"; }
+
+gjs -m extension/engine/ambiance-engine.js < "$fifo" &
+engine=$!
+exec 7> "$fifo"
+sleep 1
+
+prop Set $iface Volume '<0.0>' >/dev/null
+call $iface.SetVolume "'brown'" 0.5
+call $iface.SetPlaying "'brown'" true
+call $iface.SetVolume "'rain'" 0.7
+call $iface.SetPlaying "'rain'" true
+prop Set $iface Playing '<true>' >/dev/null
+sleep 1.5
+
+echo "Playing $(prop Get $iface Playing)  Volume $(prop Get $iface Volume)"
+echo "Sounds playing:"
+prop Get $iface Sounds | grep -o "('[a-z-]*', true, [0-9.]*, [a-z]*)"
+echo "Unknown sound: $(gdbus call "${dest[@]}" --method $iface.SetVolume "'nosuch'" 0.5 2>&1 | head -1)"
+
+exec 7>&-
+sleep 1
+if kill -0 $engine 2>/dev/null; then
+    echo 'FAIL: engine still running after stdin closed'
+    kill $engine
+    exit 1
+fi
+wait $engine
+echo "Engine exited with $? after stdin closed"

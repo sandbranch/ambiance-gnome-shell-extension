@@ -87,11 +87,11 @@ class Branch {
     }
 
     get volume() {
-        return this._volume.get_property('volume');
+        return this._volume.volume;
     }
 
     set volume(value) {
-        this._volume.set_property('volume', value);
+        this._volume.volume = value;
     }
 
     start() {
@@ -119,13 +119,13 @@ export class LoopBin extends Branch {
             return;
 
         this._volume = parts.volume;
-        this.bin.get_by_name('decoder').set_property('uri', uri);
+        this.bin.get_by_name('decoder').uri = uri;
 
         /* A bin keeps its children's SEGMENT_DONE to itself until every one of
          * them has finished, and the pipeline does the same across branches,
          * so with two loops of different lengths neither would ever be told.
          * Forwarded, each branch hears about its own. */
-        this.bin.set_property('message-forward', true);
+        this.bin.message_forward = true;
     }
 
     /* Called once the branch is in the pipeline. */
