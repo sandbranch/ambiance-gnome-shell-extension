@@ -13,6 +13,16 @@ The idea of a panel menu of layered ambient sounds comes from Focusli
 (`armonge/gnome-shell-extension-focusli`, GPL-3.0-or-later). No Focusli code
 is used.
 
+## Icons
+
+`extension/icons/ambiance-symbolic.svg`, the panel icon, is Ambiance's own.
+
+The sound icons are Blanket's (`data/resources/icons/scalable/emblems/` at
+the commit below), under Blanket's GPL-3.0; they carry no licence of their
+own. Ambiance strips their editor metadata with svgo, which leaves them
+drawing the same. Blanket has no brown noise icon, so brown noise uses its
+`blanket-sound-wave-symbolic.svg`.
+
 ## Sounds
 
 Taken from Blanket at commit `89a0c289efc2fb3a6c0f302166011fb90798211e`

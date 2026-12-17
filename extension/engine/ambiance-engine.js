@@ -18,53 +18,46 @@
  */
 
 /* Decoding happens here rather than in GNOME Shell, so a bad file or a codec
- * fault ends this process and not the session, and the mix keeps playing
- * while the extension's UI is torn down for the lock screen.
+ * fault ends this process and not the session.
  *
- * The extension starts it with `gjs -m` and a pipe on stdin, and it exits
- * when that pipe closes: if the shell goes away without stopping it, the
- * sound stops with it. */
+ * The extension starts it with `gjs -m` and owns it from Claim to Release.
+ * A released engine keeps playing for RELEASE_GRACE seconds and then exits,
+ * unless Claim comes first. A new one waits START_GRACE seconds to be
+ * claimed, so one started by an extension that was disabled before the engine
+ * reached the bus does not run on with nobody to release it. That is for the lock screen: locking disables
+ * every extension that does not run there, and GNOME Shell disables and
+ * re-enables every extension enabled after those to keep their order, so
+ * Ambiance sees disable() and enable() back to back. Killing the engine in
+ * disable() would cut the sound at every lock; this way it carries on, and
+ * an extension that really is disabled still leaves nothing running.
+ *
+ * It also exits when GNOME Shell leaves the bus, so a crashed shell does not
+ * leave the sound playing with nothing to stop it. */
 
 import Gio from 'gi://Gio';
-import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import GLibUnix from 'gi://GLibUnix';
 import Gst from 'gi://Gst';
 import System from 'system';
 
 import {Wave} from '../lib/bins.js';
+import {BUS_NAME, INTERFACE, OBJECT_PATH} from '../lib/dbus.js';
 import {Player} from '../lib/player.js';
 
-const BUS_NAME = 'io.github.sandbranch.Ambiance';
-const OBJECT_PATH = '/io/github/sandbranch/Ambiance';
+const RELEASE_GRACE = 2;
+const START_GRACE = 10;
 
-const INTERFACE = `
-<node>
-  <interface name="io.github.sandbranch.Ambiance1">
-    <method name="SetVolume">
-      <arg name="sound" type="s" direction="in"/>
-      <arg name="volume" type="d" direction="in"/>
-    </method>
-    <method name="SetPlaying">
-      <arg name="sound" type="s" direction="in"/>
-      <arg name="playing" type="b" direction="in"/>
-    </method>
-    <property name="Playing" type="b" access="readwrite"/>
-    <property name="Volume" type="d" access="readwrite"/>
-    <!-- id, playing, volume, failed -->
-    <property name="Sounds" type="a(sbdb)" access="read"/>
-  </interface>
-</node>`;
-
+/* Named as Blanket names them, so each sound's icon is <id>-symbolic.svg. */
 const NOISES = {
-    white: Wave.WHITE_NOISE,
-    pink: Wave.PINK_NOISE,
-    brown: Wave.BROWN_NOISE,
+    'white-noise': Wave.WHITE_NOISE,
+    'pink-noise': Wave.PINK_NOISE,
+    'brown-noise': Wave.BROWN_NOISE,
 };
 
 class Engine {
     constructor(loop) {
         this._loop = loop;
+        this._releaseId = 0;
         this._player = new Player();
 
         for (const [id, wave] of Object.entries(NOISES))
@@ -73,6 +66,7 @@ class Engine {
             this._player.add(id, {uri});
 
         this._dbus = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
+        this._expireIn(START_GRACE);
     }
 
     /* Every .opus file in the extension's sounds/, by name. */
@@ -102,13 +96,14 @@ class Engine {
         this._dbus.export(connection, OBJECT_PATH);
     }
 
-    /* Reached from stdin closing, a signal or the bus name going, often more
-     * than one of them on the way out. */
+    /* Reached from a release running out, a signal, losing the bus name or
+     * GNOME Shell leaving the bus, often more than one on the way out. */
     quit() {
         if (this._quitting)
             return;
         this._quitting = true;
 
+        this.Claim();
         this._dbus.unexport();
         this._player.destroy();
         this._loop.quit();
@@ -126,6 +121,27 @@ class Engine {
     _soundsChanged() {
         this._dbus.emit_property_changed('Sounds',
             new GLib.Variant('a(sbdb)', this.Sounds));
+    }
+
+    Claim() {
+        if (this._releaseId) {
+            GLib.Source.remove(this._releaseId);
+            this._releaseId = 0;
+        }
+    }
+
+    Release() {
+        this._expireIn(RELEASE_GRACE);
+    }
+
+    _expireIn(seconds) {
+        this.Claim();
+        this._releaseId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT, seconds, () => {
+                this._releaseId = 0;
+                this.quit();
+                return GLib.SOURCE_REMOVE;
+            });
     }
 
     SetVolume(id, volume) {
@@ -182,22 +198,8 @@ Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME,
     null,
     () => engine.quit());
 
-const stdin = new GioUnix.InputStream({fd: 0, closeFd: false});
-const watchStdin = () => stdin.read_bytes_async(64, GLib.PRIORITY_DEFAULT, null,
-    (_stream, result) => {
-        let bytes = null;
-        try {
-            bytes = stdin.read_bytes_finish(result);
-        } catch (e) {
-            console.error(`Ambiance: reading stdin failed: ${e.message}`);
-        }
-
-        if (bytes?.get_size())
-            watchStdin();
-        else
-            engine.quit();
-    });
-watchStdin();
+Gio.bus_watch_name(Gio.BusType.SESSION, 'org.gnome.Shell',
+    Gio.BusNameWatcherFlags.NONE, null, () => engine.quit());
 
 for (const signal of [2 /* SIGINT */, 15 /* SIGTERM */]) {
     GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal, () => {

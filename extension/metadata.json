@@ -11,6 +11,8 @@
     "user",
     "unlock-dialog"
   ],
+  "settings-schema": "org.gnome.shell.extensions.ambiance",
+  "gettext-domain": "ambiance",
   "url": "https://github.com/sandbranch/ambiance-gnome-shell-extension",
   "version-name": "0.1.0"
 }
