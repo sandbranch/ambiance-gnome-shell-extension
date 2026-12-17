@@ -305,9 +305,6 @@ export class Player {
         if (!this._inPipeline(message.src))
             return;
 
-        const [error, debug] = message.parse_error();
-        console.error(`Ambiance: playback failed: ${error.message}\n${debug}`);
-
         /* Every sound shares this pipeline, so one unreadable file would
          * otherwise take the whole mix down with it. */
         const branch = this._branchOf(message.src);
@@ -315,8 +312,12 @@ export class Player {
         if (sound)
             sound.failed = true;
 
-        /* One fault posts several errors; one recovery covers them all. */
+        /* One fault posts several errors, the first saying what went wrong;
+         * one recovery covers them all. */
         if (!this._recoverId) {
+            const [error, debug] = message.parse_error();
+            console.error(`Ambiance: playback failed: ${error.message}\n${debug}`);
+
             this._recoverId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 this._recoverId = 0;
                 this._recover();
