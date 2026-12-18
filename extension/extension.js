@@ -26,7 +26,7 @@ export default class AmbianceExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._engine = new Engine(this.path, this._settings,
-            () => this._indicator?.sync());
+            () => this._indicator.sync());
         this._indicator = new Indicator(this, this._engine);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 

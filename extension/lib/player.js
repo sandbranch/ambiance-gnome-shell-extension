@@ -346,11 +346,11 @@ export class Player {
     }
 
     _branchOf(element) {
-        const branches = this.sounds.map(s => s.branch).filter(b => b);
+        const branches = new Map(this.sounds
+            .filter(s => s.branch).map(s => [s.branch.bin, s.branch]));
         for (; element; element = element.get_parent()) {
-            const branch = branches.find(b => b.bin === element);
-            if (branch)
-                return branch;
+            if (branches.has(element))
+                return branches.get(element);
         }
         return null;
     }

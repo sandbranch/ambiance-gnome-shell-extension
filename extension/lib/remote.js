@@ -60,11 +60,19 @@ export class Engine {
         }
 
         if (this._proxy) {
-            this._proxy.disconnect(this._changedId);
+            this._disconnect();
             this._proxy.ReleaseAsync().catch(() => {});
             this._proxy = null;
         }
         this._ready = false;
+    }
+
+    /* Not connected yet while the saved mix is still being restored. */
+    _disconnect() {
+        if (this._changedId) {
+            this._proxy.disconnect(this._changedId);
+            this._changedId = 0;
+        }
     }
 
     get ready() {
@@ -114,7 +122,7 @@ export class Engine {
 
     _onVanished() {
         if (this._proxy) {
-            this._proxy.disconnect(this._changedId);
+            this._disconnect();
             this._proxy = null;
             this._ready = false;
             this._onChanged();
@@ -143,6 +151,8 @@ export class Engine {
 
         this._proxy = proxy;
         await proxy.ClaimAsync();
+        if (this._proxy !== proxy)
+            return;
 
         /* Every call below makes the engine report a change. Saving those as
          * they arrive would overwrite the saved mix with the half of it

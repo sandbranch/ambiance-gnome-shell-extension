@@ -201,7 +201,8 @@ Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME,
 Gio.bus_watch_name(Gio.BusType.SESSION, 'org.gnome.Shell',
     Gio.BusNameWatcherFlags.NONE, null, () => engine.quit());
 
-for (const signal of [2 /* SIGINT */, 15 /* SIGTERM */]) {
+const SIGINT = 2, SIGTERM = 15;
+for (const signal of [SIGINT, SIGTERM]) {
     GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal, () => {
         engine.quit();
         return GLib.SOURCE_REMOVE;
