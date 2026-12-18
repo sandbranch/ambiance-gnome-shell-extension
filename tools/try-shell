@@ -32,7 +32,8 @@ script=$(realpath "$1")
 make -s schemas
 
 sandbox=$(mktemp -d)
-trap 'rm -rf "$sandbox"' EXIT
+# The nested document portal mounts $sandbox/run/doc; it may still be there at exit
+trap 'fusermount3 -uz "$sandbox/run/doc" 2>/dev/null; rm -rf "$sandbox" 2>/dev/null || { sleep 1; rm -rf "$sandbox"; }' EXIT
 mkdir -p "$sandbox"/{config,cache,data/gnome-shell/extensions}
 extensions=$sandbox/data/gnome-shell/extensions
 
@@ -78,6 +79,14 @@ EOF
 
 export XDG_CONFIG_HOME=$sandbox/config XDG_CACHE_HOME=$sandbox/cache \
     XDG_DATA_HOME=$sandbox/data SANDBOX=$sandbox SCRIPT=$script
+# Its own runtime folder too: services the nested session starts (the document portal
+# above all) would otherwise mount and unmount over the real session's, which leaves
+# /run/user/UID/doc empty and every Flatpak app unable to start. PipeWire and its
+# Pulse server stay the real ones, so the engine can still play.
+real_runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+mkdir -m 700 "$sandbox/run"
+export PIPEWIRE_RUNTIME_DIR=$real_runtime PULSE_SERVER=unix:$real_runtime/pulse/native
+export XDG_RUNTIME_DIR=$sandbox/run
 
 dbus-run-session -- bash -c '
     set -eu
