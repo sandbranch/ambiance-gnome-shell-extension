@@ -164,7 +164,10 @@ export class Engine {
             proxy.SetPlayingAsync(id, on.includes(id)),
         ]));
         proxy.Volume = this._settings.get_double('volume');
-        proxy.Playing = this._settings.get_boolean('playing');
+        /* An engine this enable started (a login, say) comes up paused, with
+         * the saved mix ready for the play button. One already running was
+         * left playing or paused through a lock, and stays as it was. */
+        proxy.Playing = this._starts === 0 && this._settings.get_boolean('playing');
 
         if (this._proxy !== proxy)
             return;
