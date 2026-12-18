@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ambiance: ambient sounds in the GNOME top bar</title>
+<link rel="preload" href="assets/fonts/cantarell-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/gelasio-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="description" content="A GNOME Shell extension that layers ambient sounds from the top bar: rain, birds, a stream, a fireplace, a coffee shop and more, plus white, pink and brown noise, each at its own volume. Try the menu live in your browser.">
+<link rel="icon" href="assets/ambiance.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121310">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ambiance: turn on the rain from your top bar">
+<meta property="og:description" content="A GNOME Shell extension that layers ambient sounds from the top bar, each at its own volume. Try the menu live in your browser.">
+<meta property="og:url" content="https://sandbranch.github.io/ambiance-gnome-shell-extension/">
+<meta property="og:image" content="https://sandbranch.github.io/ambiance-gnome-shell-extension/assets/media/og.jpg">
+<meta property="og:image:alt" content="Ambiance's menu open from the GNOME top bar over a bluebell wood, with birds, stream and wind switched on">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #121310;
+    --bg-raised: #1b1c18;
+    --ink: #f0efe8;
+    --ink-soft: #b9b8ad;
+    --ink-faint: #8d8c82;
+    --line: #2c2d27;
+    --accent: #d34615;
+    --accent-ink: #ffffff;
+    --link: #f0a37f;
+    --menu: #36363a;
+    --trough: #4a4a4d;
+    --handle: #e8e8e8;
+    --window: #242424;
+    --header: #303030;
+    --code-bg: #1a1b17;
+    --radius: 12px;
+  }
+
+  /* Served with the page (both OFL, licences in assets/fonts): Cantarell is
+     GNOME's own font; Gelasio is drawn to Georgia's metrics. */
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 400; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 700; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Gelasio'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Gelasio'; font-style: italic; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-wght-italic.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 400; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 700; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Gelasio'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-ext-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.65 'Cantarell', 'Noto Sans', system-ui, sans-serif;
+    letter-spacing: 0.005em;
+  }
+  h1, h2, h3 { font-family: 'Gelasio', Georgia, serif; font-weight: 500; line-height: 1.2; margin: 0; }
+  a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+  code, pre { font-family: 'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace; font-size: 0.86em; }
+  :not(pre) > code { background: var(--code-bg); border: 1px solid var(--line); padding: 0.05em 0.35em; border-radius: 5px; }
+  strong { font-weight: 700; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  /* Symbolic icons, coloured like GNOME colours them: by their fill. */
+  .icon {
+    display: inline-block; width: 16px; height: 16px; flex: none;
+    background: currentColor;
+    -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat;
+  }
+
+  /* ---- The desktop, with the top bar as the page's header ---- */
+  .desk {
+    position: relative;
+    min-height: min(100vh, 860px);
+    background: #2b2a1c url(assets/media/wallpaper.jpg) center 40% / cover no-repeat;
+    isolation: isolate;
+  }
+  .panel {
+    position: relative; z-index: 3;
+    height: 34px; padding: 0 6px;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    background: #000; color: #fff; font-size: 14.5px; font-weight: 700;
+  }
+  .panel a, .panel button { color: inherit; text-decoration: none; font: inherit; }
+  .panel-left { display: flex; align-items: center; gap: 2px; }
+  .panel-right { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px;
+    border-radius: 999px; border: 0; background: transparent; cursor: pointer;
+  }
+  .pill:hover { background: rgba(255,255,255,0.14); }
+  .pill[aria-expanded="true"] { background: rgba(255,255,255,0.22); }
+  .panel .brand img { display: block; margin-left: -4px; }
+  .panel nav a { font-weight: 400; }
+  .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #panel-icon .icon { width: 17px; height: 17px; transition: opacity 0.2s; }
+  #panel-icon.idle .icon { opacity: 0.5; }
+  .panel .status { opacity: 0.9; padding: 0 8px 0 4px; display: flex; gap: 14px; }
+
+  .desk-inner {
+    z-index: 2;
+    max-width: 1280px; margin: 0 auto;
+    padding: 70px 28px 120px;
+  }
+
+  .window {
+    width: min(540px, 100%);
+    background: var(--window);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 2px 4px rgba(0,0,0,0.25), 0 18px 48px rgba(0,0,0,0.45);
+    overflow: hidden;
+  }
+  .window-bar {
+    height: 46px; display: flex; align-items: center; justify-content: center; position: relative;
+    background: var(--header); font-size: 14px; font-weight: 700;
+  }
+  .window-bar .dots { position: absolute; right: 12px; display: flex; gap: 10px; }
+  .window-bar .dots i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); display: block; }
+  .window-body { padding: 30px 34px 34px; }
+  .intro h1 { font-size: clamp(32px, 3.8vw, 46px); letter-spacing: -0.01em; }
+  .intro p { color: var(--ink-soft); margin: 18px 0 0; font-size: 18px; }
+  .intro p strong { color: var(--ink); }
+  .intro .small { font-size: 15px; color: var(--ink-faint); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .button {
+    display: inline-block; padding: 11px 20px; border-radius: 9px; font-weight: 700; font-size: 16px;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer; font-family: inherit;
+  }
+  .button.primary { background: var(--accent); color: var(--accent-ink); }
+  .button.primary:hover { background: #e2582a; }
+  .button.plain { background: transparent; color: var(--ink); border-color: #4c4c48; }
+  .button.plain:hover { border-color: #706f69; }
+
+  /* ---- Ambiance's menu, as GNOME Shell draws it ---- */
+  .menu {
+    position: absolute; z-index: 4; top: 38px; right: 8px;
+    width: 446px; padding: 14px 14px 12px;
+    background: var(--menu); color: #fff; border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.05), 0 6px 22px rgba(0,0,0,0.45);
+    font-size: 14px;
+  }
+  .menu[hidden] { display: none; }
+  .menu-head { display: flex; align-items: center; gap: 12px; padding: 4px 6px 12px; }
+  .round {
+    width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+    display: grid; place-items: center; color: #fff; background: rgba(255,255,255,0.08);
+  }
+  .round:hover { background: rgba(255,255,255,0.14); }
+  .round .icon { width: 16px; height: 16px; }
+  .menu-head > .icon { opacity: 0.9; }
+  .menu hr { border: 0; border-top: 1px solid rgba(255,255,255,0.1); margin: 0 6px 6px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 6px; }
+  .sound { padding: 6px 0 2px; display: flex; flex-direction: column; gap: 4px; }
+  .sound button {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    border: 0; border-radius: 12px; padding: 10px 4px 8px; cursor: pointer;
+    background: transparent; color: #e6e6e6; font: inherit; font-size: 13px; line-height: 1.25;
+  }
+  .sound button:hover { background: rgba(255,255,255,0.08); }
+  .sound button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .sound button .icon { width: 36px; height: 36px; }
+  .sound.failed button { opacity: 0.4; cursor: default; }
+  .sound.loading button .icon { animation: breathe 1s ease-in-out infinite alternate; }
+  @keyframes breathe { to { opacity: 0.35; } }
+
+  /* GNOME's slider: an accent fill up to a light round handle. */
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0;
+    background: transparent; cursor: pointer; --fill: 50%;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--accent) var(--fill), var(--trough) var(--fill));
+  }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--trough); }
+  input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+    background: var(--handle); box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px; border: 0; border-radius: 50%;
+    background: var(--handle); box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  }
+  .sound input[type=range] { padding: 0 6px; }
+  .menu-note { margin: 8px 6px 0; font-size: 12.5px; color: #b5b5b8; line-height: 1.45; }
+  .menu-note[hidden] { display: none; }
+
+  .desk-caption {
+    margin: 14px auto 0; max-width: 1280px; padding: 0 28px;
+    font-size: 13px; color: var(--ink-faint);
+  }
+  .desk-caption a { color: inherit; }
+
+  /* ---- Sections ---- */
+  section { padding: 96px 0 0; }
+  section h2 { font-size: clamp(28px, 3vw, 36px); }
+  section .lede { color: var(--ink-soft); max-width: 700px; margin: 14px 0 0; }
+
+  .shot { margin: 36px 0 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+  .shot figcaption { font-size: 14px; color: var(--ink-faint); margin-top: 8px; }
+
+  .credits { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 15px; }
+  .credits th { text-align: left; font-weight: 700; color: var(--ink); padding: 0 12px 10px 0; border-bottom: 1px solid var(--line); }
+  .credits td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); vertical-align: top; }
+  .credits td:first-child { color: var(--ink); white-space: nowrap; }
+  .credits td:first-child .icon { width: 18px; height: 18px; vertical-align: -3px; margin-right: 8px; opacity: 0.85; }
+
+  .install h3 { font-size: 22px; margin-top: 40px; }
+  .install p { color: var(--ink-soft); max-width: 760px; }
+  .install p strong { color: var(--ink); }
+  .command { position: relative; margin: 16px 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; }
+  .command pre { margin: 0; padding: 16px 92px 16px 18px; overflow-x: auto; color: var(--ink); line-height: 1.55; }
+  .command button {
+    position: absolute; top: 9px; right: 9px; font: inherit; font-size: 13px; font-weight: 700;
+    color: var(--ink); background: rgba(255,255,255,0.08); border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  }
+  .command button:hover { background: rgba(255,255,255,0.14); }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  .notes h2 { font-size: 26px; }
+  .notes p, .notes li { color: var(--ink-soft); }
+  .notes strong { color: var(--ink); }
+  .notes ul { padding-left: 1.1em; margin: 14px 0 0; }
+  .notes li { margin: 0 0 10px; }
+
+  footer { margin-top: 110px; padding: 34px 0 48px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 14px; }
+  footer p { margin: 0 0 8px; max-width: 820px; }
+  footer a { color: var(--ink-soft); }
+
+  /* Below this the menu no longer fits beside the window: it drops into the
+     page under it, still opened and closed from the top bar. */
+  @media (max-width: 1100px) {
+    .desk-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 48px; padding-bottom: 64px; }
+    .menu { position: relative; top: auto; right: auto; width: min(446px, 100%); }
+    .notes { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .panel nav, .panel .status, .clock { display: none; }
+    .panel { grid-template-columns: 1fr auto; }
+    .desk-inner { padding: 28px 14px 48px; }
+    .window-body { padding: 22px 20px 24px; }
+    .menu { padding: 10px 8px; }
+    .sound button { font-size: 12px; padding: 8px 2px 6px; }
+    .sound button .icon { width: 30px; height: 30px; }
+    .credits td:nth-child(3), .credits th:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+<div class="desk" id="try">
+  <header class="panel">
+    <div class="panel-left">
+      <a class="pill brand" href="./"><img src="assets/ambiance.svg" width="20" height="20" alt="">Ambiance</a>
+      <nav>
+        <a class="pill" href="#sounds">Sounds</a>
+        <a class="pill" href="#install">Install</a>
+        <a class="pill" href="https://github.com/sandbranch/ambiance-gnome-shell-extension">GitHub</a>
+      </nav>
+    </div>
+    <span class="clock" id="clock" aria-hidden="true"></span>
+    <div class="panel-right">
+      <button type="button" class="pill idle" id="panel-icon" aria-expanded="true" aria-controls="menu" aria-label="Ambiance menu"><span class="icon" style="--src:url(assets/icons/ambiance-symbolic.svg)"></span></button>
+      <span class="status" aria-hidden="true">
+        <span class="icon" style="--src:url(assets/media/network.svg)"></span>
+        <span class="icon" style="--src:url(assets/media/speaker.svg)"></span>
+        <span class="icon" style="--src:url(assets/media/power.svg)"></span>
+      </span>
+    </div>
+  </header>
+
+  <div class="desk-inner">
+    <div class="window intro">
+      <div class="window-bar" aria-hidden="true">Ambiance<span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="window-body">
+        <h1>Turn on the rain from your top bar.</h1>
+        <p>Ambiance is a <strong>GNOME Shell extension</strong> that layers ambient sounds: rain, birds, a stream, a fireplace, a train, a coffee shop and six more, plus white, pink and brown noise. Turn on as many as you like, <strong>each at its own volume</strong>.</p>
+        <p>Its menu is open on this page, rebuilt with the same recordings and icons. Click a sound to hear it.</p>
+        <p class="small">For GNOME Shell 48 to 50, tested on 50. Not on extensions.gnome.org yet.</p>
+        <div class="buttons">
+          <a class="button primary" href="#install">Install it</a>
+          <a class="button plain" href="https://github.com/sandbranch/ambiance-gnome-shell-extension">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu" id="menu" role="region" aria-label="Ambiance">
+      <div class="menu-head">
+        <button type="button" class="round" id="play" aria-label="Play"><span class="icon" style="--src:url(assets/media/play.svg)"></span></button>
+        <span class="icon" style="--src:url(assets/media/speaker.svg)" aria-hidden="true"></span>
+        <input type="range" id="master" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+      </div>
+      <hr>
+      <div class="grid" id="grid"></div>
+      <p class="menu-note" id="menu-note" hidden></p>
+    </div>
+  </div>
+</div>
+<p class="desk-caption">Live in your browser, with Ambiance's own recordings and icons. Wallpaper: <em>Bluebells Suspended in Time</em> by mendhak, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+
+<div class="wrap">
+  <section id="real">
+    <h2>On a real GNOME desktop</h2>
+    <p class="lede">The extension itself, in GNOME Shell 50. The menu opens from its icon in the top bar and closes again when you click away; the sound carries on.</p>
+    <figure class="shot"><img src="assets/media/desktop.jpg" width="1600" height="900" loading="lazy" alt="A GNOME desktop with a bluebell wood as its wallpaper. Ambiance's menu is open in the top right corner, with Birds, Stream and Wind switched on at different volumes."><figcaption>Birds up, the stream lower, and a little wind.</figcaption></figure>
+  </section>
+
+  <section id="sounds">
+    <h2>Twelve recordings and three noises</h2>
+    <p class="lede">The recordings are the ones <a href="https://github.com/rafaelmardojai/blanket">Blanket</a> ships, re-encoded to keep Ambiance small. The four long ones are cut to a minute, with the end faded into the start so the loop doesn't show. Brown, pink and white noise are generated as they play, so they never repeat. (On this page they're eight-second loops.)</p>
+    <table class="credits">
+      <thead><tr><th>Sound</th><th>Recorded by</th><th>Licence</th></tr></thead>
+      <tbody id="credits"></tbody>
+    </table>
+    <p class="lede">Every source and every change made to it is listed in <a href="https://github.com/sandbranch/ambiance-gnome-shell-extension/blob/main/docs/credits.md">credits.md</a>.</p>
+  </section>
+
+  <section id="install" class="install">
+    <h2>Install</h2>
+    <p>You need GNOME Shell 48, 49 or 50. Ambiance isn't on extensions.gnome.org yet; until it is, any of these works.</p>
+
+    <h3>One line in a terminal</h3>
+    <div class="command"><pre><code>curl -fsSL https://sandbranch.github.io/ambiance-gnome-shell-extension/install.sh | sh</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>It downloads the latest release, installs it for you alone (no password) and turns it on. If your system is missing a GStreamer package Ambiance needs, it tells you which. Then <strong>log out and back in</strong>: GNOME Shell only picks up new extensions in a fresh session. Running the same line again updates Ambiance. <a href="install.sh">Read the script</a> first if you like; it's short.</p>
+
+    <h3>A .deb for Ubuntu and Debian</h3>
+    <p>Download <code>gnome-shell-extension-ambiance_…_all.deb</code> from the <a href="https://github.com/sandbranch/ambiance-gnome-shell-extension/releases/latest">latest release</a> and open it with your software installer, or run:</p>
+    <div class="command"><pre><code>sudo apt install ./gnome-shell-extension-ambiance_*_all.deb</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>That installs Ambiance for every user on the computer, along with anything it needs. Log out and back in, then turn it on in the <strong>Extensions</strong> app.</p>
+
+    <h3>From source</h3>
+    <div class="command"><pre><code>git clone https://github.com/sandbranch/ambiance-gnome-shell-extension.git
+cd ambiance-gnome-shell-extension
+make install</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>The first build downloads Blanket's recordings and re-encodes them, so it needs <code>curl</code>, <code>ffmpeg</code> and <code>bc</code>. Then log out and back in, and turn Ambiance on in <strong>Extensions</strong>.</p>
+  </section>
+
+  <section class="notes">
+    <div>
+      <h2>When you lock the screen</h2>
+      <p>The sound keeps playing. Lock up, make a coffee, come back to the same rain. The menu hides while the screen is locked, so nobody at the keyboard can change it.</p>
+      <p>That works because the sound runs in <strong>its own small process</strong>, not inside GNOME Shell. It also means a bad recording or a codec fault can only stop the sound, never your desktop. When Ambiance is turned off, that process ends within two seconds.</p>
+    </div>
+    <div>
+      <h2>Worth knowing</h2>
+      <ul>
+        <li><strong>It remembers your mix</strong> from one session to the next, including which sounds were on and how loud.</li>
+        <li><strong>Switching a sound on starts the mix</strong> if it was paused. The play button pauses and resumes everything at once.</li>
+        <li><strong>The icon fades</strong> when there's nothing to hear, so you can tell at a glance.</li>
+        <li><strong>It plays through your default output,</strong> whichever one is chosen in GNOME's Sound settings.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <p>Ambiance is free software under the <a href="https://github.com/sandbranch/ambiance-gnome-shell-extension/blob/main/LICENSE">GPL, version 3 or later</a>, from <a href="https://sandbranch.github.io/">sandbranch</a>.</p>
+    <p>With thanks to <a href="https://github.com/rafaelmardojai/blanket">Blanket</a> by Rafael Mardojai CM: Ambiance's sound engine is a port of Blanket's, and the recordings and sound icons are Blanket's. The idea of keeping the sounds in the top bar comes from Focusli. The recordings' authors are credited above.</p>
+    <p>The play, volume and other top bar icons are GNOME's Adwaita icons (LGPL 3 or CC BY-SA 3.0). Fonts: Cantarell and Gelasio, both under the SIL Open Font License.</p>
+  </footer>
+</div>
+</main>
+
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ea7d6"/>
+      <stop offset="1" stop-color="#f3d9a2"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d7f8f"/>
+      <stop offset="1" stop-color="#1f4756"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="88" cy="32" r="13" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff0b3"/>
+      <stop offset="1" stop-color="#f5a338"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a6d872"/>
+      <stop offset="1" stop-color="#2e7444"/>
+    </linearGradient>
+    <linearGradient id="echo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f8a54" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#3f8a54" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="112" height="112" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="8" y="8" width="112" height="76" fill="url(#sky)"/>
+    <rect x="8" y="84" width="112" height="36" fill="url(#lake)"/>
+    <circle cx="88" cy="32" r="12" fill="url(#sun)"/>
+    <g fill="url(#bar)">
+      <rect x="19" y="66" width="10" height="22" rx="5"/>
+      <rect x="32" y="52" width="10" height="36" rx="5"/>
+      <rect x="45" y="40" width="10" height="48" rx="5"/>
+      <rect x="58" y="48" width="10" height="40" rx="5"/>
+      <rect x="71" y="58" width="10" height="30" rx="5"/>
+      <rect x="84" y="54" width="10" height="34" rx="5"/>
+      <rect x="97" y="68" width="10" height="20" rx="5"/>
+    </g>
+    <g fill="url(#echo)">
+      <rect x="19" y="88" width="10" height="11" rx="5"/>
+      <rect x="32" y="88" width="10" height="18" rx="5"/>
+      <rect x="45" y="88" width="10" height="24" rx="5"/>
+      <rect x="58" y="88" width="10" height="20" rx="5"/>
+      <rect x="71" y="88" width="10" height="15" rx="5"/>
+      <rect x="84" y="88" width="10" height="17" rx="5"/>
+      <rect x="97" y="88" width="10" height="10" rx="5"/>
+    </g>
+    <rect x="8" y="84" width="112" height="4" fill="#28604f"/>
+  </g>
+  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="#000" stroke-opacity="0.15"/>
+</svg>

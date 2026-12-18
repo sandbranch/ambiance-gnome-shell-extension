@@ -20,6 +20,8 @@
 # it moves after the other, as when it is enabled mid-session: then locking
 # disables the other, GNOME Shell disables and re-enables Ambiance to keep
 # the order, and the engine's Claim and Release are what keep the sound up.
+# AMBIANCE_MONITOR=1920x1080 sets the virtual monitor's size (default
+# 1280x800).
 # Needs /usr/libexec/mutter-devkit (Ubuntu: mutter-dev-bin).
 
 set -eu
@@ -83,7 +85,7 @@ dbus-run-session -- bash -c '
         "[\"unsafe-mode@ambiance.test\", \"user-only@ambiance.test\", \"ambiance@sandbranch.github.io\"]"
     gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
 
-    gnome-shell --headless --virtual-monitor 1280x800 --wayland --no-x11 \
+    gnome-shell --headless --virtual-monitor ${AMBIANCE_MONITOR:-1280x800} --wayland --no-x11 \
         --wayland-display ambiance-test > "$SANDBOX/shell.log" 2>&1 &
     shell=$!
     trap "kill $shell 2>/dev/null; wait $shell 2>/dev/null || true" EXIT
